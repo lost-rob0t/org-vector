@@ -148,6 +148,7 @@ Follow existing repository conventions (PEP 8 plus pragmatic typing).
 5. Deleted files are removed from the vector collection.
 6. Re-indexing a file replaces prior chunks for that file.
 7. Missing Org IDs get deterministic fallback storage IDs.
+   Parsed nodes without IDs compare by the same file, heading path and depth-first position.
 8. Retrieval should avoid repetitive same-file top results.
 9. `serve` uses incremental embed/update semantics and reacts to file changes via inotify.
 

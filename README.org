@@ -27,6 +27,7 @@ python main.py embed --dir ~/org \
 
 - Re-embedding now replaces existing entries for each source file, which prevents duplicate chunks from older indexing runs.
 - Nodes without explicit Org =ID= properties receive stable auto-generated storage IDs, so repeated indexing remains consistent.
+- In Python sets and dictionaries, =OrgNode= uses its explicit ID when available. Otherwise a parsed node uses its file path, heading path and depth-first position at parse time. Detached nodes without IDs use object identity.
 - Search now applies simple result diversification to avoid over-returning many near-identical chunks from one file.
 - Embed now performs incremental sync by file metadata (mtime + size): unchanged files are skipped, changed files are re-indexed, and removed files are deleted from the collection.
 - Embedding runs in batches to reduce peak memory usage during indexing.

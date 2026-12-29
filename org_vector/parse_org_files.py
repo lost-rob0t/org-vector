@@ -3,7 +3,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from glob import glob
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from org_vector.logger import get_logger
 
@@ -23,14 +23,21 @@ class OrgNode:
     children: List["OrgNode"] = field(default_factory=list)
     parent: Optional["OrgNode"] = field(default=None, repr=False)
     level: int = 0
+    _source_key: Optional[Tuple[str, str, int]] = field(
+        default=None, init=False, repr=False
+    )
 
-    def __hash__(self):
-        return hash(self.id)
+    def _identity(self) -> object:
+        # A detached node has no location to distinguish it from its siblings.
+        return self.id or self._source_key or id(self)
 
-    def __eq__(self, other):
+    def __hash__(self) -> int:
+        return hash(self._identity())
+
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, OrgNode):
             return NotImplemented
-        return self.id == other.id
+        return self._identity() == other._identity()
 
     def add_child(self, child: "OrgNode") -> None:
         """Add a child node and set its parent reference."""
@@ -197,6 +204,11 @@ class OrgRoam:
 
             title, nodes = parsed
             org_file = OrgFile(file_path=file_path, body=nodes, title=title)
+            # Snapshot the same coordinates used for fallback storage IDs after
+            # all parent links are in place. Editing a heading must not rekey a set.
+            for index, node in enumerate(org_file.get_all_nodes()):
+                if not node.id:
+                    node._source_key = (file_path, node.get_path(), index)
             org_id = self.get_id(root)
             if org_id:
                 org_file.id = org_id

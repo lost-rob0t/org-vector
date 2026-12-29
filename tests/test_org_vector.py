@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fakes import FakeCollection, FakeModel, make_vector_client  # noqa: E402
 
 from org_vector.logger import configure_logging, get_logger  # noqa: E402
-from org_vector.parse_org_files import OrgRoam  # noqa: E402
+from org_vector.parse_org_files import OrgNode, OrgRoam  # noqa: E402
 
 NESTED_ORG = """#+TITLE: Test File
 
@@ -68,6 +68,42 @@ class NestedContentRegression(unittest.TestCase):
 
 class FallbackIdTests(unittest.TestCase):
     """A4: ID-less nodes must get deterministic storage ids."""
+
+    def test_idless_siblings_and_files_have_distinct_keys(self):
+        content = "* Parent\n** Same\n** Same\n"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name in ("a.org", "b.org"):
+                write_org(tmpdir, name, content)
+            parser = OrgRoam(tmpdir)
+            first, other = parser.parse_files()
+            again = parser.parse_files()[0]
+            nodes = first.get_all_nodes()
+            self.assertEqual(len(set(nodes + other.get_all_nodes())), 6)
+            positions = {node: index for index, node in enumerate(nodes)}
+            self.assertEqual(
+                [positions[node] for node in again.get_all_nodes()], [0, 1, 2]
+            )
+            self.assertTrue(all(node.id == "" for node in nodes))
+            nodes[0].outline = "* Renamed"
+            self.assertEqual(positions[nodes[1]], 1)
+
+    def test_idless_key_includes_the_outline_path(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            parser = OrgRoam(tmpdir)
+            write_org(tmpdir, "one.org", "* Before\n** Child\n")
+            before = parser.parse_files()[0].get_all_nodes()[1]
+            write_org(tmpdir, "one.org", "* After\n** Child\n")
+            after = parser.parse_files()[0].get_all_nodes()[1]
+            self.assertNotEqual(before, after)
+
+    def test_detached_nodes_and_explicit_ids(self):
+        left, right = OrgNode("* Same", ""), OrgNode("* Same", "")
+        self.assertEqual(len({left, left, right}), 2)
+        named = OrgNode("* First", "", id="abc")
+        renamed = OrgNode("* Second", "", id="abc")
+        self.assertEqual({named: 1}[renamed], 1)
+        self.assertNotEqual(left, named)
+        self.assertNotEqual(left, "")
 
     def test_fallback_ids_deterministic(self):
         with tempfile.TemporaryDirectory() as tmpdir:
